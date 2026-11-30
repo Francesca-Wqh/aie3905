@@ -51,22 +51,6 @@ function eachMaterial(object, callback) {
   });
 }
 
-export function applyTreeTheme(root, id = activeThemeId) {
-  const theme = getModelTheme(id).tree;
-  root.traverse(object => {
-    eachMaterial(object, (material, source) => {
-      const role = source.userData?.modelThemeRole || (source.name?.toLowerCase().includes('leaf') ? 'foliage' : 'trunk');
-      material.userData.modelThemeRole = role;
-      material.color.set(role === 'foliage' ? theme.foliage : theme.trunk);
-      if (material.emissive) material.emissive.set(role === 'foliage' ? theme.foliage : theme.trunk);
-      material.needsUpdate = true;
-      return true;
-    });
-  });
-  root.userData.modelThemeId = id;
-  return root;
-}
-
 function flowerColor(base, role, theme) {
   const color = new THREE.Color(base);
   if (theme.mode === 'ink') {

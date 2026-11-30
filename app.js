@@ -4,7 +4,8 @@ import {createVaseLeafSprig} from './plants/vase-leaf.js?v=leaf3d2';
 import {landscape as world} from './landscape.js?v=dry14';
 import {resolveSite,createBuilding,fitFoundation,styles,disposeBuildingMaterials} from './architecture/buildings.js?v=row13';
 import {createVaseFlower,createSceneFlower,flowerSpecies,vaseFlowerSpecies,canPlantFlower,chooseFlowerSpecies,flowerClusterSize,isSharedFlowerGeometry,applyFlowerTheme} from './flowers.js?v=flowers21';
-import {applyBuildingTheme,applyTreeTheme} from './model-theme.js?v=modeltheme1';
+import {applyBuildingTheme} from './model-theme.js?v=modeltheme1';
+import {applyTreeTheme,prepareTreeModel} from './tree-theme.js?v=1';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {treeSpeciesFor,treeClusterLayout,terrainLocalY} from './tree-layout.js?v=groves2';
 const $=s=>document.querySelector(s),rng=n=>{const a=Math.sin(n*127.1+93.7)*43758.5453;return a-Math.floor(a)},clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp;
@@ -13,13 +14,13 @@ let vaseRenderer;try{vaseRenderer=new THREE.WebGLRenderer({canvas:$('#vaseCanvas
 vaseRenderer.setPixelRatio(Math.min(devicePixelRatio,2));vaseRenderer.outputColorSpace=THREE.SRGBColorSpace;vaseRenderer.toneMapping=THREE.ACESFilmicToneMapping;vaseRenderer.toneMappingExposure=1.35;
 function lineBetween(a,b,r,mat){const delta=b.clone().sub(a),mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.5,r,delta.length(),6),mat);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return mesh}
 const barkMat=new THREE.MeshStandardMaterial({color:'#625c43',roughness:1}),leafMat=new THREE.MeshStandardMaterial({color:'#657c51',roughness:1}),pinkMat=new THREE.MeshStandardMaterial({color:'#d2a1a2',roughness:1}),whiteMat=new THREE.MeshStandardMaterial({color:'#f1d9ca',roughness:1});const leafGeo=new THREE.SphereGeometry(1,6,4),petalGeo=new THREE.SphereGeometry(1,7,5),budGeo=new THREE.SphereGeometry(1,6,5);
+leafMat.userData.modelThemeRole = 'foliage';
 function smallTree(seed){const g=new THREE.Group();const h=.35+rng(seed)*.45;g.add(lineBetween(new THREE.Vector3(),new THREE.Vector3(.03,h,0),.013,barkMat));for(let j=0;j<5;j++){const a=j*2.4+seed,y=h*(.35+j*.12),r=.11+(4-j)*.022,end=new THREE.Vector3(Math.cos(a)*r,y+.12,Math.sin(a)*r);g.add(lineBetween(new THREE.Vector3(0,y,0),end,.006,barkMat));for(let k=0;k<4;k++){const m=new THREE.Mesh(leafGeo,leafMat);m.scale.set(.12,.055,.1);m.position.copy(end).add(new THREE.Vector3((rng(seed+j*9+k)-.5)*.16,(rng(seed+j+k+61)-.5)*.08,(rng(seed+j+k+33)-.5)*.14));g.add(m)}}applyTreeTheme(g);return g}
 
 const TREE_SPECIES={pine:{label:'松树',file:'pine.glb',scale:.72},maple:{label:'枫树',file:'maple.glb',scale:.68},willow:{label:'垂柳',file:'willow.glb',scale:.66},flowering:{label:'花树',file:'flowering.glb',scale:.68}};
 const TREE_MODEL_VERSION='detailed-2026-10-26-v10',treeTemplates=new Map(),treeLoader=new GLTFLoader();
 let loadedTreeSpecies=0,failedTreeSpecies=0;
 function updateTreeLoadStatus(){const total=Object.keys(TREE_SPECIES).length,status=$('#treeLoadStatus');if(loadedTreeSpecies+failedTreeSpecies<total)status.textContent=`模型载入中 ${loadedTreeSpecies}/${total}`;else if(failedTreeSpecies)status.textContent=`${loadedTreeSpecies} 种就绪 · 其余使用备用树`;else status.textContent=`${total} 种模型已就绪`}
-function prepareTreeModel(scene,species){scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.renderOrder=0;const materials=Array.isArray(o.material)?o.material:[o.material],foliage=/needle|leaves|blossom/i.test(`${o.name} ${materials.map(m=>m?.name||'').join(' ')}`);const visibleMaterials=materials.map(material=>{const name=material?.name||'tree material';if(foliage){const maple=species==='maple',willow=species==='willow',mapleColor=/deep/i.test(name)?'#385f3d':/warm/i.test(name)?'#6d9257':'#527a45',willowColor=/shadow/i.test(name)?'#4c7453':/tip/i.test(name)?'#8aa77a':'#698e63';const foliageMaterial=new THREE.MeshBasicMaterial({name:`${name} visible`,color:maple?mapleColor:willow?willowColor:material?.color||0x6d8b66,map:material?.map||null,transparent:false,opacity:1,alphaTest:0,side:THREE.DoubleSide,fog:false,depthTest:true,depthWrite:true,toneMapped:true});foliageMaterial.userData.modelThemeRole='foliage';return foliageMaterial}const solid=material.clone();solid.userData.modelThemeRole='trunk';solid.transparent=false;solid.opacity=1;solid.alphaTest=0;solid.depthTest=true;solid.depthWrite=true;solid.needsUpdate=true;return solid});o.material=Array.isArray(o.material)?visibleMaterials:visibleMaterials[0]});applyTreeTheme(scene,species)}
 for(const [id,spec] of Object.entries(TREE_SPECIES))treeLoader.load(`./assets/trees/${spec.file}?v=${TREE_MODEL_VERSION}`,gltf=>{prepareTreeModel(gltf.scene,id);treeTemplates.set(id,gltf.scene);document.querySelector(`[data-tree="${id}"]`).classList.add('ready');loadedTreeSpecies++;updateTreeLoadStatus()},undefined,error=>{document.querySelector(`[data-tree="${id}"]`).classList.add('fallback');failedTreeSpecies++;console.warn(`树木模型 ${id} 加载失败，使用备用树。`,error);updateTreeLoadStatus()});
 function showGeneratedTreeSpecies(species){document.querySelectorAll('.tree-option').forEach(option=>option.classList.toggle('selected',option.dataset.tree===species))}
 function selectedTree(seed,species){const template=treeTemplates.get(species);if(!template){const tree=smallTree(seed);tree.userData.species=species;return tree}const tree=template.clone(true);tree.userData.detailedTree=true;tree.userData.species=species;tree.userData.modelScale=TREE_SPECIES[species].scale;tree.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});applyTreeTheme(tree);return tree}
@@ -87,7 +88,6 @@ $('#swapStyle').addEventListener('click',()=>{if(!activeBranch)return;const e=ac
 $('#removeBranch').addEventListener('click',()=>removeEntry(activeBranch));
 addEventListener('model-theme-change',event=>{
  const themeId=event.detail?.themeId;
- treeTemplates.forEach(template=>applyTreeTheme(template,themeId));
  for(const entry of entries){
   if(entry.kind==='branch')applyBuildingTheme(entry.group,themeId);
   if(entry.kind==='leaf')applyTreeTheme(entry.group,themeId);
