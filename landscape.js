@@ -672,10 +672,12 @@ function clearTrail() {
 
 const canvas = renderer.domElement;
 let inputMode='draw';
+let interactionEnabled=!['vase-choose','vase-edit'].includes(document.body.dataset.vaseStage);
+controls.enabled=interactionEnabled;
 const leadEl = document.getElementById('lead');
 
 canvas.addEventListener('pointerdown', (e) => {
-  if(inputMode!=='draw')return;
+  if(!interactionEnabled||inputMode!=='draw')return;
   if (e.button === 2 || e.button === 1) return;          // 右键/中键留给相机
   if (e.pointerType === 'touch' && strokeId !== null) {  // 第二根手指 → 交还给 OrbitControls
     endStroke();
@@ -1227,8 +1229,9 @@ export const landscape={scene,camera,controls,renderer,canvas,surfaceAt,placemen
  time:()=>nowT,
  pickSurface(sx,sy){_ndc.set(sx/innerWidth*2-1,-sy/innerHeight*2+1);camera.updateMatrixWorld();_ray.setFromCamera(_ndc,camera);const hits=_ray.intersectObject(terrain,false);if(hits.length&&hits[0].point.y>0)return{x:hits[0].point.x,y:hits[0].point.y,z:hits[0].point.z};const p=screenToWorld(sx,sy);return p?{...p,y:surfaceAt(p.x,p.z)}:null;},
  setMode(mode){inputMode=mode;autoRotatePref=mode==='view';controls.autoRotate=autoRotatePref;if(mode==='view')startCamAnim();else camAnim=null;syncPanelState();controls.mouseButtons.LEFT=mode==='view'?THREE.MOUSE.ROTATE:null;controls.touches.ONE=mode==='view'?THREE.TOUCH.ROTATE:null;canvas.style.cursor=mode==='draw'?'crosshair':'grab';},
+ setInteractionEnabled(enabled){interactionEnabled=enabled;controls.enabled=enabled;if(!enabled){endStroke();controls.autoRotate=false;}},
  reset(){resetAll();},
- demo(){resetAll();runDemo();window.dispatchEvent(new Event('landscape-stroke'));},
+ demo(){if(!interactionEnabled)return;resetAll();runDemo();window.dispatchEvent(new Event('landscape-stroke'));},
  view(){camAnim=null;const off=new THREE.Vector3().setFromSphericalCoords(R_VIEW,CFG.PHI_VIEW,0);camera.position.copy(controls.target).add(off);camera.lookAt(controls.target);controls.update();},
  support(x,z){return placementHeight(surfaceAt(x,z));},
 };

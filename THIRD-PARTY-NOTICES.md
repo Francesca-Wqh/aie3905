@@ -26,3 +26,9 @@ Full license: `vendor/WITHIN-LICENSE.txt`. Changes, provenance and standalone-sc
 `vendor/BufferGeometryUtils.js` is from the official Three.js r160 package and follows `vendor/THREE-LICENSE.txt`.
 
 Residential rooms, courtyard layout, doors, walls and gate are project compositions using the adapted WITHIN roof and material helpers. `ground.js` adds a persistent buildable bank; water and mountains retain their existing rendering.
+
+## MediaPipe hand input (vaseintro1)
+
+`vendor/mediapipe/` contains Google's MediaPipe Tasks Vision 0.10.21 and the Hand Landmarker full float16 v1 model, distributed under Apache-2.0. Runtime files are unmodified; all project interaction and vase code is separate. Preserve `vendor/mediapipe/LICENSE` and the notices embedded in source bundles. Exact download sources, model license evidence, byte count and SHA-256 checksums are recorded in `vendor/mediapipe/README.md`.
+
+The interaction idea of hand-shaped pottery was reviewed in `Yeeie555/3Dyaozao`. No source code or assets were copied from that repository; no license was found there at the reviewed revision.
