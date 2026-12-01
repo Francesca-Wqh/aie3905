@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
-import {createSceneFlower, flowerSpecies, isSharedFlowerGeometry} from '../flowers.js?v=flowers20';
+import {createSceneFlower, flowerSpecies, isSharedFlowerGeometry} from '../flowers.js?v=slender4';
 
 const canvas = document.querySelector('#viewer');
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
