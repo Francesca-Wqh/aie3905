@@ -155,7 +155,7 @@ test('one vase branch fans out into flowering stems and buds', () => {
     const flower = createVaseFlower('peach', endpoint, 2, count);
     assert.equal(flower.children.filter(child => child.name === 'peach-main-branch').length, 1);
     assert.equal(flower.children.filter(child => child.name === 'peach-side-twig').length, count + 2);
-    assert.equal(flower.children.filter(child => child.name === 'vase-orchid-bud').length, count + 2);
+    assert.equal(flower.children.filter(child => child.name === 'peach-bud').length, count + 2);
     assert.equal(flower.userData.vaseFlowerCount, count);
     assert.deepEqual(flower.userData.vaseEndpoint.toArray(), endpoint.toArray());
   }
@@ -164,7 +164,7 @@ test('one vase branch fans out into flowering stems and buds', () => {
 test('vase flowers vary in size and facing without moving the chosen tip', () => {
   const endpoint = new THREE.Vector3(-0.33, 1.12, 0.06);
   const flower = createVaseFlower('peach', endpoint, 3, 3);
-  const blooms = flower.children.filter(child => child.name === 'vase-orchid-bloom');
+  const blooms = flower.children.filter(child => child.name === 'peach-bloom');
   assert.ok(new Set(blooms.map(bloom => bloom.children[0].scale.y.toFixed(4))).size >= 3);
   assert.ok(new Set(blooms.map(bloom => bloom.rotation.z.toFixed(3))).size >= 3);
   assert.ok(blooms.some(bloom => Math.abs(bloom.rotation.x) > 0.1));
@@ -219,4 +219,15 @@ test('mountain flowers are shorter, sparser and wind-shaped', () => {
     assert.ok(mountainSize.y < groundSize.y * 0.85);
     assert.ok(Math.abs(mountain.children[0].rotation.z) > 0.1);
   }
+});
+
+test('all five vase species preserve identity, terminal point and their own petal surfaces',()=>{
+ const endpoint=new THREE.Vector3(-.4,2.8,.04),petals=[];
+ for(const key of species){
+  const plant=createVaseFlower(key,endpoint,2,3);assert.equal(plant.userData.flowerSpecies,key);assert.deepEqual(plant.userData.vaseEndpoint.toArray(),endpoint.toArray());
+  const blooms=[];plant.traverse(o=>{if(o.name===`${key}-bloom`)blooms.push(o)});assert.ok(blooms.length>=1,key);
+  assert.ok(blooms.some(o=>o.position.clone().add(plant.position).distanceTo(endpoint)<1e-6),`${key} terminal`);
+  petals.push(blooms[0].children.find(o=>o.geometry?.userData.botanicalPetal).geometry.attributes.position.array);
+ }
+ for(let i=1;i<petals.length;i++)assert.notDeepEqual(petals[0],petals[i]);
 });

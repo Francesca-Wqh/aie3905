@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {bladeGeometry,curvedStem} from './plants/botanical-geometry.js?v=botanical1';
 import {applyFlowerTheme as applyModelFlowerTheme} from './model-theme.js?v=modeltheme1';
 
 const sharedGeometries = new Set();
@@ -8,11 +9,12 @@ const shared = geometry => {
   return geometry;
 };
 
-const petalGeometry = shared(new THREE.SphereGeometry(1, 8, 5));
+const petalGeometry = shared(bladeGeometry('peach',true));
+const petalForms=Object.fromEntries(['magnolia','peach','narcissus','camellia','azalea'].map(key=>[key,shared(bladeGeometry(key,true))]));
 const budGeometry = shared(new THREE.SphereGeometry(1, 7, 5));
-const leafGeometry = shared(new THREE.SphereGeometry(1, 7, 4));
+const leafGeometry = shared(bladeGeometry('flowering').translate(0,-.5,0).scale(1,2,1));
 const centerGeometry = shared(new THREE.SphereGeometry(1, 8, 6));
-const trumpetGeometry = shared(new THREE.ConeGeometry(1, 1, 10, 1, true));
+const trumpetGeometry = shared(new THREE.LatheGeometry([[.40,-.5],[.42,-.28],[.58,.06],[.82,.34],[1,.5],[.92,.53],[.76,.36],[.53,.08],[.36,-.28]].map(([r,y])=>new THREE.Vector2(r,y)),32));
 const bulbGeometry = shared(new THREE.SphereGeometry(1, 8, 5));
 const stamenGeometry = shared(new THREE.CylinderGeometry(0.65, 0.45, 1, 5));
 const antherGeometry = shared(new THREE.SphereGeometry(1, 6, 4));
@@ -23,9 +25,9 @@ const materials = {
   magnoliaBlush: new THREE.MeshStandardMaterial({color: '#ffc2ce', emissive: '#e86d8b', emissiveIntensity: 0.3, roughness: 0.8}),
   magnoliaLeaf: new THREE.MeshStandardMaterial({color: '#8db979', roughness: 0.9}),
   peachBark: new THREE.MeshStandardMaterial({color: '#70473d', roughness: 0.95}),
-  peachPetal: new THREE.MeshStandardMaterial({color: '#ff75a0', emissive: '#ff4e84', emissiveIntensity: 0.38, roughness: 0.76}),
-  peachPetalLight: new THREE.MeshStandardMaterial({color: '#ffc6d5', emissive: '#ff8eae', emissiveIntensity: 0.3, roughness: 0.78}),
-  peachBud: new THREE.MeshStandardMaterial({color: '#ff4e82', emissive: '#f4316c', emissiveIntensity: 0.4, roughness: 0.78}),
+  peachPetal: new THREE.MeshStandardMaterial({color: '#e99cac', emissive: '#ff4e84', emissiveIntensity: 0.38, roughness: 0.76}),
+  peachPetalLight: new THREE.MeshStandardMaterial({color: '#f3c4ce', emissive: '#ff8eae', emissiveIntensity: 0.3, roughness: 0.78}),
+  peachBud: new THREE.MeshStandardMaterial({color: '#d67d91', emissive: '#f4316c', emissiveIntensity: 0.4, roughness: 0.78}),
   peachLeaf: new THREE.MeshStandardMaterial({color: '#82b772', roughness: 0.88}),
   narcissusStem: new THREE.MeshStandardMaterial({color: '#77ad70', roughness: 0.9}),
   narcissusLeaf: new THREE.MeshStandardMaterial({color: '#86ba78', roughness: 0.9, side: THREE.DoubleSide}),
@@ -33,8 +35,8 @@ const materials = {
   narcissusTrumpet: new THREE.MeshStandardMaterial({color: '#ffd94d', emissive: '#f3a600', emissiveIntensity: 0.32, roughness: 0.76, side: THREE.DoubleSide}),
   bulb: new THREE.MeshStandardMaterial({color: '#cbb985', roughness: 0.95}),
   camelliaBark: new THREE.MeshStandardMaterial({color: '#5c4940', roughness: 0.95}),
-  camelliaPetal: new THREE.MeshStandardMaterial({color: '#e83b74', emissive: '#ca3a69', emissiveIntensity: 0.25, roughness: 0.78}),
-  camelliaPetalLight: new THREE.MeshStandardMaterial({color: '#ff7fac', emissive: '#e96f91', emissiveIntensity: 0.24, roughness: 0.78}),
+  camelliaPetal: new THREE.MeshStandardMaterial({color: '#d67d91', emissive: '#ca3a69', emissiveIntensity: 0.25, roughness: 0.78}),
+  camelliaPetalLight: new THREE.MeshStandardMaterial({color: '#edb0bf', emissive: '#e96f91', emissiveIntensity: 0.24, roughness: 0.78}),
   camelliaLeaf: new THREE.MeshStandardMaterial({color: '#315d43', roughness: 0.88}),
   azaleaBark: new THREE.MeshStandardMaterial({color: '#6b5145', roughness: 0.95}),
   azaleaPetal: new THREE.MeshStandardMaterial({color: '#d85b9d', emissive: '#a53276', emissiveIntensity: 0.28, roughness: 0.78}),
@@ -47,6 +49,8 @@ const materials = {
   vasePetalViolet: new THREE.MeshStandardMaterial({color: '#b79acb', emissive: '#a582be', emissiveIntensity: 0.2, roughness: 0.8, side: THREE.DoubleSide}),
   vaseBud: new THREE.MeshStandardMaterial({color: '#bbc193', roughness: 0.85})
 };
+
+for(const [name,material] of Object.entries(materials)){if(/petal|leaf/i.test(name)){material.vertexColors=true;material.side=THREE.DoubleSide;}if(material.emissiveIntensity)material.emissiveIntensity=Math.min(.12,material.emissiveIntensity);}
 
 const materialRoles = new Map(Object.entries(materials).map(([name, material]) => {
   const role = /leaf/i.test(name) ? 'leaf' : /bark|stem/i.test(name) ? 'stem' : /bulb/i.test(name) ? 'bulb' : /trumpet|center|stamen/i.test(name) ? 'center' : /petal|bud/i.test(name) ? 'petal' : null;
@@ -82,10 +86,8 @@ export function flowerClusterSize(habitat = 'ground', seed = 1, nearby = 0) {
   return 1 + Math.floor(random(seed + 29) * 3);
 }
 
-function tube(points, radius, material, radialSegments = 7) {
-  const curve = new THREE.CatmullRomCurve3(points);
-  const geometry = new THREE.TubeGeometry(curve, Math.max(8, points.length * 7), radius, radialSegments, false);
-  return {mesh: new THREE.Mesh(geometry, material), curve};
+function tube(points,radius,material,radialSegments=8){
+ return curvedStem(points,radius,Math.max(.001,radius*.18),material,'flower-stem',Math.max(24,points.length*9));
 }
 
 function branchBetween(a, b, radius, material) {
@@ -100,14 +102,19 @@ function orientY(object, direction) {
   object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
 }
 
+function orientPetal(object,direction){
+ const y=direction.clone().normalize(),x=new THREE.Vector3(-y.z,0,y.x).normalize(),z=x.clone().cross(y).normalize();
+ x.copy(y).cross(z).normalize();object.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+}
+
 function addSepals(parent, scale, material, name, count = 5, rotation = 0) {
   for (let index = 0; index < count; index++) {
     const angle = index / count * Math.PI * 2 + rotation;
     const sepal = new THREE.Mesh(leafGeometry, material);
     sepal.name = name;
-    sepal.scale.set(0.018 * scale, 0.052 * scale, 0.011 * scale);
+    sepal.scale.set(0.012 * scale, 0.031 * scale, 0.009 * scale);
     sepal.position.set(Math.cos(angle) * 0.034 * scale, -0.018 * scale, Math.sin(angle) * 0.034 * scale);
-    sepal.rotation.set(0.35, angle, -0.28);
+    orientPetal(sepal,new THREE.Vector3(Math.cos(angle),-.45,Math.sin(angle)));
     parent.add(sepal);
   }
 }
@@ -132,26 +139,18 @@ function addStamens(parent, scale, count = 6, rotation = 0) {
 }
 
 function addMagnoliaBloom(parent, position, scale = 1, open = 1) {
-  const bloom = new THREE.Group();
-  bloom.name = 'magnolia-bloom';
-  for (let i = 0; i < 6; i++) {
-    const angle = i / 6 * Math.PI * 2;
-    const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const petal = new THREE.Mesh(petalGeometry, i % 3 === 0 ? materials.magnoliaBlush : materials.magnoliaPetal);
-    petal.scale.set(0.072 * scale, 0.19 * scale, 0.038 * scale);
-    petal.position.copy(radial).multiplyScalar(0.075 * scale * open).add(new THREE.Vector3(0, 0.05 * scale, 0));
-    orientY(petal, radial.multiplyScalar(0.9 * open).add(new THREE.Vector3(0, 0.68, 0)));
-    bloom.add(petal);
+  const bloom=new THREE.Group();bloom.name='magnolia-bloom';
+  const count=scale>.55?9:6;
+  for(let i=0;i<count;i++){
+    const inner=i>=6,angle=(inner?i-6:i)/(inner?3:6)*Math.PI*2+(inner?.45:0),radial=new THREE.Vector3(Math.cos(angle),0,Math.sin(angle));
+    const petal=new THREE.Mesh(petalForms.magnolia,i%3===0?materials.magnoliaBlush:materials.magnoliaPetal);
+    petal.scale.set((inner?.056:.075)*scale,(inner?.16:.195)*scale,.043*scale);
+    petal.position.copy(radial).multiplyScalar((inner?.035:.073)*scale*open).add(new THREE.Vector3(0,(inner?.07:.045)*scale,0));
+    orientPetal(petal,radial.multiplyScalar((inner?.45:.82)*open).add(new THREE.Vector3(0,.88,0)));bloom.add(petal);
   }
-  const center = new THREE.Mesh(centerGeometry, materials.narcissusTrumpet);
-  center.scale.setScalar(0.035 * scale);
-  center.position.y = 0.055 * scale;
-  bloom.add(center);
-  addSepals(bloom, scale, materials.magnoliaLeaf, 'magnolia-sepal', 3);
-  addStamens(bloom, scale, 6);
-  bloom.position.copy(position);
-  parent.add(bloom);
-  return bloom;
+  const center=new THREE.Mesh(centerGeometry,materials.narcissusTrumpet);center.scale.set(.025*scale,.045*scale,.025*scale);center.position.y=.07*scale;bloom.add(center);
+  addSepals(bloom,scale,materials.magnoliaLeaf,'magnolia-sepal',3);addStamens(bloom,scale,6);
+  bloom.position.copy(position);parent.add(bloom);return bloom;
 }
 
 function addMagnoliaBud(parent, position, scale = 1) {
@@ -168,10 +167,10 @@ function addPeachBloom(parent, position, scale = 1, rotation = 0) {
   for (let i = 0; i < 5; i++) {
     const angle = i / 5 * Math.PI * 2 + rotation;
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const petal = new THREE.Mesh(petalGeometry, i % 2 ? materials.peachPetal : materials.peachPetalLight);
+    const petal = new THREE.Mesh(petalForms['peach'], i % 2 ? materials.peachPetal : materials.peachPetalLight);
     petal.scale.set(0.046 * scale, 0.085 * scale, 0.024 * scale);
     petal.position.copy(radial).multiplyScalar(0.055 * scale);
-    orientY(petal, radial.clone().multiplyScalar(0.84).add(new THREE.Vector3(0, 0.26, 0)));
+    orientPetal(petal, radial.clone().multiplyScalar(0.84).add(new THREE.Vector3(0, 0.26, 0)));
     bloom.add(petal);
   }
   const center = new THREE.Mesh(centerGeometry, materials.narcissusTrumpet);
@@ -208,10 +207,10 @@ function addNarcissusBloom(parent, position, scale = 1, tilt = 0) {
   for (let i = 0; i < 6; i++) {
     const angle = i / 6 * Math.PI * 2;
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const petal = new THREE.Mesh(petalGeometry, materials.narcissusPetal);
+    const petal = new THREE.Mesh(petalForms['narcissus'], materials.narcissusPetal);
     petal.scale.set(0.04 * scale, 0.105 * scale, 0.018 * scale);
     petal.position.copy(radial).multiplyScalar(0.07 * scale);
-    orientY(petal, radial.clone().multiplyScalar(0.9).add(new THREE.Vector3(0, 0.12, 0)));
+    orientPetal(petal, radial.clone().multiplyScalar(0.9).add(new THREE.Vector3(0, 0.12, 0)));
     bloom.add(petal);
   }
   const trumpet = new THREE.Mesh(trumpetGeometry, materials.narcissusTrumpet);
@@ -234,11 +233,11 @@ function addCamelliaBloom(parent, position, scale = 1, rotation = 0) {
     for (let i = 0; i < count; i++) {
       const angle = i / count * Math.PI * 2 + rotation + ring * 0.24;
       const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-      const petal = new THREE.Mesh(petalGeometry, ring ? materials.camelliaPetalLight : materials.camelliaPetal);
+      const petal = new THREE.Mesh(petalForms['camellia'], ring ? materials.camelliaPetalLight : materials.camelliaPetal);
       const petalScale = ring ? 0.075 : 0.062;
       petal.scale.set(petalScale * scale, (ring ? 0.115 : 0.095) * scale, 0.032 * scale);
       petal.position.copy(radial).multiplyScalar((ring ? 0.08 : 0.055) * scale).add(new THREE.Vector3(0, 0.02 * scale, 0));
-      orientY(petal, radial.clone().multiplyScalar(0.78).add(new THREE.Vector3(0, 0.22, 0)));
+      orientPetal(petal, radial.clone().multiplyScalar(0.78).add(new THREE.Vector3(0, 0.22, 0)));
       bloom.add(petal);
     }
   }
@@ -259,10 +258,10 @@ function addAzaleaBloom(parent, position, scale = 1, rotation = 0) {
   for (let i = 0; i < 5; i++) {
     const angle = i / 5 * Math.PI * 2 + rotation;
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const petal = new THREE.Mesh(petalGeometry, i % 2 ? materials.azaleaPetal : materials.azaleaPetalLight);
+    const petal = new THREE.Mesh(petalForms['azalea'], i % 2 ? materials.azaleaPetal : materials.azaleaPetalLight);
     petal.scale.set(0.052 * scale, 0.095 * scale, 0.026 * scale);
     petal.position.copy(radial).multiplyScalar(0.06 * scale);
-    orientY(petal, radial.clone().multiplyScalar(0.82).add(new THREE.Vector3(0, 0.3, 0)));
+    orientPetal(petal, radial.clone().multiplyScalar(0.82).add(new THREE.Vector3(0, 0.3, 0)));
     bloom.add(petal);
   }
   const center = new THREE.Mesh(centerGeometry, materials.azaleaCenter);
@@ -276,46 +275,15 @@ function addAzaleaBloom(parent, position, scale = 1, rotation = 0) {
   return bloom;
 }
 
-function addVaseOrchidBloom(parent, position, scale = 1, variation = 0) {
-  const bloom = new THREE.Group();
-  bloom.name = 'vase-orchid-bloom';
-  for (let i = 0; i < 5; i++) {
-    const angle = i * Math.PI * 2 / 5;
-    const petal = new THREE.Mesh(petalGeometry, (i + variation) % 3 ? materials.vasePetal : materials.vasePetalViolet);
-    petal.scale.set(0.038 * scale, 0.067 * scale, 0.008 * scale);
-    petal.position.set(Math.cos(angle) * 0.047 * scale, Math.sin(angle) * 0.047 * scale, 0);
-    petal.rotation.z = angle - Math.PI / 2;
-    bloom.add(petal);
-  }
-  const center = new THREE.Mesh(centerGeometry, materials.peachPetal);
-  center.scale.set(0.019 * scale, 0.023 * scale, 0.013 * scale);
-  center.position.z = 0.014 * scale;
-  bloom.add(center);
-  bloom.position.copy(position);
-  parent.add(bloom);
-  return bloom;
-}
-
-function ribbonLeaf(height, width, bend, material) {
-  const segments = 6;
-  const positions = [];
-  const indices = [];
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
-    const y = height * t;
-    const x = bend * t * t;
-    const w = width * (1 - t * 0.8);
-    positions.push(x - w, y, 0, x + w, y, 0);
-    if (i < segments) {
-      const a = i * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, material);
+function ribbonLeaf(height,width,bend,material){
+ const positions=[],colors=[],indices=[],segments=24,across=4;
+ for(let i=0;i<=segments;i++)for(let j=0;j<=across;j++){
+  const t=i/segments,q=j/across*2-1,w=width*Math.pow(Math.max(0,Math.sin(Math.PI*(.09+.91*t))),.6);
+  positions.push(bend*t*t+q*w,height*t,.035*t*t+.018*Math.sin(Math.PI*t)*(1-q*q));
+  const v=.78+.22*(1-Math.abs(q));colors.push(v,v,v);
+ }
+ for(let i=0;i<segments;i++)for(let j=0;j<across;j++){const a=i*(across+1)+j,b=a+across+1;indices.push(a,a+1,b,a+1,b+1,b);}
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeVertexNormals();const leaf=new THREE.Mesh(geometry,material);leaf.name='narcissus-ribbon-leaf';return leaf;
 }
 
 function normalizedEndpoint(endpoint) {
@@ -357,7 +325,7 @@ function createVaseMagnolia(endpoint, variation = 0) {
   ], 0.022, materials.magnoliaBark, 8);
   group.add(mesh);
   for (let i = 0; i < 3; i++) {
-    const t = 0.42 + i * 0.2;
+    const t = [0.48,0.76,0.90][i];
     const start = curve.getPoint(t);
     const side = i % 2 ? 1 : -1;
     const tip = start.clone().add(new THREE.Vector3(side * (0.18 + i * 0.025), 0.13 + i * 0.025, 0.025));
@@ -386,7 +354,7 @@ function createVasePeach(endpoint, variation = 0, flowerCount = 1) {
   group.add(mesh);
   const branchCount = Math.max(3, Math.min(5, Math.floor(flowerCount) + 2));
   for (let i = 0; i < branchCount; i++) {
-    const t = 0.24 + i * (0.6 / Math.max(1, branchCount - 1));
+    const t = 0.46 + Math.pow(i / Math.max(1, branchCount - 1), .65) * .43;
     const start = curve.getPoint(t);
     const side = i % 2 ? -1 : 1;
     const reach = 0.21 + (i % 3) * 0.04 + random(variation * 11 + i * 7) * 0.07;
@@ -396,9 +364,9 @@ function createVasePeach(endpoint, variation = 0, flowerCount = 1) {
     twig.name = 'peach-side-twig';
     group.add(twig);
     const bloomScale = 0.65 + random(variation * 19 + i * 7 + 3) * 0.38;
-    const bloom = addVaseOrchidBloom(group, tip, bloomScale, i + variation);
+    const bloom = addPeachBloom(group, tip, bloomScale, i * .43 + variation);
     bloom.rotation.set(
-      (random(variation * 17 + i * 5 + 2) - 0.5) * 0.9,
+      Math.PI/2 + (random(variation * 17 + i * 5 + 2) - 0.5) * 0.65,
       (random(variation * 23 + i * 7 + 9) - 0.5) * 1.1,
       side * (0.18 + random(variation * 11 + i * 13 + 6) * 0.65)
     );
@@ -406,13 +374,13 @@ function createVasePeach(endpoint, variation = 0, flowerCount = 1) {
     const budTip = budStart.clone().add(new THREE.Vector3(side * 0.075, 0.045, 0.01));
     group.add(branchBetween(budStart, budTip, 0.0024, materials.vaseStem));
     const bud = new THREE.Mesh(budGeometry, materials.vaseBud);
-    bud.name = 'vase-orchid-bud';
+    bud.name = 'peach-bud';
     bud.position.copy(budTip);
     bud.scale.set(0.014, 0.026, 0.013);
     group.add(bud);
   }
-  const terminalBloom = addVaseOrchidBloom(group, end, 0.72 + random(variation + 41) * 0.24, variation);
-  terminalBloom.rotation.set((random(variation + 37) - 0.5) * 0.8, variation * 0.2, (random(variation + 29) - 0.5) * 0.9);
+  const terminalBloom = addPeachBloom(group, end, 0.72 + random(variation + 41) * 0.24, variation);
+  terminalBloom.rotation.set(Math.PI/2 + (random(variation + 37) - 0.5) * 0.65, variation * 0.2, (random(variation + 29) - 0.5) * 0.9);
   group.position.y = 1.54;
   return group;
 }
@@ -421,11 +389,13 @@ function createVaseNarcissus(endpoint, variation = 0) {
   const group = new THREE.Group();
   group.name = 'vase-narcissus-spray';
   const {end, bend, depth} = variedVaseEndpoint(endpoint, variation);
-  for (let i = 0; i < 5; i++) {
-    const leaf = ribbonLeaf(end.y * (0.5 + i * 0.07), 0.024, (i - 2) * 0.045 + end.x * 0.08 + bend * 0.22, materials.narcissusLeaf);
-    leaf.position.x = (i - 2) * 0.035;
-    leaf.position.z = (i % 2 - 0.5) * 0.025 + depth * (i / 5);
-    leaf.rotation.y = (i - 2) * 0.32;
+  for (let i = 0; i < 2; i++) {
+    const side=i?1:-1;
+    const leaf = ribbonLeaf(end.y * (i ? .66 : .53), .014, side*.085 + end.x*.06 + bend*.16, materials.narcissusLeaf);
+    leaf.name = 'vase-narcissus-leaf';
+    leaf.position.x = side*.022;
+    leaf.position.z = side*.018;
+    leaf.rotation.y = side*.32;
     group.add(leaf);
   }
   for (let i = 0; i < 2; i++) {
@@ -439,7 +409,7 @@ function createVaseNarcissus(endpoint, variation = 0) {
     ], 0.008, materials.narcissusStem, 6);
     group.add(mesh);
     const bloom = addNarcissusBloom(group, target, 1.05 - i * 0.08, i ? 0.18 : -0.13);
-    bloom.rotation.x = 0.35;
+    bloom.rotation.x = Math.PI * .45;
   }
   group.position.y = 1.54;
   return group;
@@ -639,7 +609,7 @@ const scenePalettes = {
     {petal: '#faf8ff', light: '#f0edf6', leaf: '#719a70', center: '#e9d5a3'}
   ],
   peach: [
-    {petal: '#ff75a0', light: '#ffc6d5', bud: '#ff4e82', leaf: '#82b772', center: '#ffd36a'},
+    {petal: '#e99cac', light: '#f3c4ce', bud: '#d67d91', leaf: '#82b772', center: '#ffd36a'},
     {petal: '#f26e8d', light: '#ffb8c2', bud: '#e94c70', leaf: '#74a66e', center: '#f7c565'},
     {petal: '#ff9a68', light: '#ffd0aa', bud: '#ef7350', leaf: '#7cae6d', center: '#f6ca62'}
   ],
@@ -649,7 +619,7 @@ const scenePalettes = {
     {petal: '#f5f4ff', trumpet: '#e9b84c', leaf: '#829f83', stem: '#719079'}
   ],
   camellia: [
-    {petal: '#e83b74', light: '#ff7fac', leaf: '#315d43', center: '#ffd36b'},
+    {petal: '#d67d91', light: '#edb0bf', leaf: '#315d43', center: '#ffd36b'},
     {petal: '#d83e68', light: '#fa92a9', leaf: '#2b5843', center: '#f6c45b'},
     {petal: '#ec537e', light: '#ff9ab1', leaf: '#396346', center: '#f5c66a'}
   ],
@@ -676,7 +646,7 @@ function applyScenePalette(group, species, seed) {
     if (!object.isMesh) return;
     const parentName = object.parent?.name || '';
     if (parentName === `${species}-bloom`) {
-      if (object.geometry === petalGeometry) {
+      if ((object.geometry === petalGeometry || object.geometry.userData.botanicalPetal)) {
         setMaterialColor(object, object.parent.children.indexOf(object) % 2 ? palette.light || palette.petal : palette.petal, 'petal');
         if (species === 'magnolia') object.material.emissive.set('#eeeae3');
       }
@@ -686,7 +656,7 @@ function applyScenePalette(group, species, seed) {
       setMaterialColor(object, palette.leaf, 'leaf');
     } else if (object.geometry === bulbGeometry) {
       setMaterialColor(object, palette.bulb, 'bulb');
-    } else if (object.geometry === petalGeometry && palette.petal) {
+    } else if ((object.geometry === petalGeometry || object.geometry.userData.botanicalPetal) && palette.petal) {
       setMaterialColor(object, palette.petal, 'petal');
     }
   });
@@ -723,13 +693,54 @@ function createMountainVariant(model, species, seed) {
   return root;
 }
 
+function createVaseShrubFlower(species,endpoint,variation=0,flowerCount=1){
+ const group=new THREE.Group();group.name=`vase-${species}-branch`;
+ const {end,bend,depth}=variedVaseEndpoint(endpoint,variation),mat=species==='camellia'?materials.camelliaBark:materials.azaleaBark;
+ const main=tube([new THREE.Vector3(),new THREE.Vector3(end.x*.18+bend*.25,end.y*.3,depth*.3),new THREE.Vector3(end.x*.67-bend*.2,end.y*.73,-depth*.3),end],.013,mat);group.add(main.mesh);
+ const addBloom=species==='camellia'?addCamelliaBloom:addAzaleaBloom,n=Math.min(4,Math.max(2,flowerCount+1));
+ for(let i=0;i<n;i++){
+  const terminal=i===n-1,t=.48+Math.pow(i/Math.max(1,n-1),.65)*.47,base=main.curve.getPoint(t),side=i%2?-1:1;
+  const tip=terminal?end:base.clone().add(new THREE.Vector3(side*.14,.08,side*.04));
+  if(!terminal)group.add(tube([base,base.clone().lerp(tip,.5).add(new THREE.Vector3(0,.025,0)),tip],.004,mat).mesh);
+  const bloom=addBloom(group,tip,species==='camellia'?.88+.07*i:.90+.05*i,variation*.3+i);
+  bloom.rotation.set(Math.PI/2+(random(i+variation)-.5)*.35,(i-1)*.24,side*.2);
+  const leaf=new THREE.Mesh(leafGeometry,species==='camellia'?materials.camelliaLeaf:materials.azaleaLeaf);leaf.name=`${species}-leaf`;leaf.position.copy(base);leaf.scale.set(.044,.085,.022);leaf.rotation.set(.2,side*.5,side*.9);group.add(leaf);
+ }
+ group.position.y=1.54;return group;
+}
+
+// A lighter bloom size and a fuller crown, leaving the middle of the stem open.
+function gatherVaseFlowerTips(group,species,variation){
+ const blooms=group.children.filter(o=>o.name===`${species}-bloom`);
+ for(const bloom of blooms)bloom.scale.multiplyScalar(.66);
+ for(const bud of group.children.filter(o=>o.name.endsWith('-bud')))bud.scale.multiplyScalar(.72);
+ const main=group.children.find(o=>o.geometry?.parameters?.path),curve=main?.geometry.parameters.path;
+ if(!curve)return;
+ const end=curve.getPoint(1),terminal=blooms.find(o=>o.position.distanceTo(end)<.00001);
+ const addBloom={magnolia:addMagnoliaBloom,peach:addPeachBloom,narcissus:addNarcissusBloom,camellia:addCamelliaBloom,azalea:addAzaleaBloom}[species];
+ const bark=species==='narcissus'?materials.narcissusStem:species==='magnolia'?materials.magnoliaBark:species==='camellia'?materials.camelliaBark:species==='azalea'?materials.azaleaBark:materials.vaseStem;
+ const count=species==='peach'?7:species==='narcissus'?4:5;
+ for(let i=0;i<count;i++){
+  const t=.78+i*.20/Math.max(1,count-1),base=curve.getPoint(t),a=i*2.399+variation*.7,reach=.075+random(i+variation*11)*.075;
+  const tip=base.clone().add(new THREE.Vector3(Math.cos(a)*reach,.025+random(i+variation)*.055,Math.sin(a)*reach*.7));
+  group.add(tube([base,base.clone().lerp(tip,.6).add(new THREE.Vector3(0,.018,0)),tip],.0018,bark).mesh);
+  const scale=(species==='magnolia'?.47:species==='peach'?.46:.58)*(.85+random(i+variation*17)*.28);
+  const bloom=addBloom(group,tip,scale,species==='magnolia'?.78:a);
+  bloom.userData.terminalCluster=true;
+  if(species!=='magnolia')bloom.rotation.set(Math.PI*.46+(random(i+variation)-.5)*.6,(random(i*3+variation)-.5)*.65,a*.15);
+ }
+ // Keep the original chosen endpoint flower as the terminal object.
+ if(terminal)group.add(terminal);
+}
+
 export function createVaseFlower(species, endpoint, variation = 0, flowerCount = 1) {
-  const creators = {magnolia: createVaseMagnolia, peach: createVasePeach, narcissus: createVaseNarcissus};
+  const creators = {magnolia: createVaseMagnolia, peach: createVasePeach, narcissus: createVaseNarcissus,camellia:(end,variation,count)=>createVaseShrubFlower('camellia',end,variation,count),azalea:(end,variation,count)=>createVaseShrubFlower('azalea',end,variation,count)};
   const key = creators[species] ? species : 'magnolia';
   const variationIndex = Math.abs(Math.floor(variation));
-  const group = key === 'peach'
+  const group = ['peach','camellia','azalea'].includes(key)
     ? creators[key](endpoint, variationIndex, flowerCount)
     : creators[key](endpoint, variationIndex);
+  gatherVaseFlowerTips(group,key,variationIndex);
   group.userData.flowerSpecies = key;
   group.userData.flowerContext = 'vase';
   group.userData.vaseVariation = variationIndex % vaseVariations.length;
