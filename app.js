@@ -3,13 +3,15 @@ import {vaseProfile,radiusAt} from './vase-shape.js';
 import {initVaseIntro} from './vase-intro.js';
 import {createWoodyBranch} from './plants/branch.js?v=slender4';
 import {createVaseLeafSprig} from './plants/vase-leaf.js?v=slender4';
-import {landscape as world} from './landscape.js?v=dry14';
+import {landscape as world} from './landscape.js?v=photo3';
 import {resolveSite,createBuilding,fitFoundation,styles,disposeBuildingMaterials} from './architecture/buildings.js?v=row13';
 import {createVaseFlower,createSceneFlower,flowerSpecies,vaseFlowerSpecies,canPlantFlower,chooseFlowerSpecies,flowerClusterSize,isSharedFlowerGeometry,applyFlowerTheme} from './flowers.js?v=slender4';
 import {applyBuildingTheme} from './model-theme.js?v=modeltheme1';
 import {applyTreeTheme,prepareTreeModel} from './tree-theme.js?v=1';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
-import {treeSpeciesFor,treeClusterLayout,terrainLocalY} from './tree-layout.js?v=groves2';
+import {treeSpeciesFor,treeClusterLayout,terrainLocalY} from './tree-layout.js?v=local-ai1';
+import {connectCoDraw} from './co-draw.js?v=photo1';
+import {connectSouvenirPhoto} from './souvenir-photo.js?v=3';
 const $=s=>document.querySelector(s),rng=n=>{const a=Math.sin(n*127.1+93.7)*43758.5453;return a-Math.floor(a)},clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp;
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 let vaseRenderer;try{vaseRenderer=new THREE.WebGLRenderer({canvas:$('#vaseCanvas'),antialias:true,alpha:true})}catch(e){$('#err').hidden=false;throw e}
@@ -28,7 +30,7 @@ for (const [id, spec] of Object.entries(TREE_SPECIES)) {
   }, undefined, error => console.warn(`树木模型 ${id} 加载失败，使用备用树。`, error));
 }
 function selectedTree(seed,species){const template=treeTemplates.get(species);if(!template){const tree=smallTree(seed);tree.userData.species=species;return tree}const tree=template.clone(true);tree.userData.detailedTree=true;tree.userData.species=species;tree.userData.modelScale=TREE_SPECIES[species].scale;tree.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});applyTreeTheme(tree);return tree}
-function createTreeCluster(seed,species,habitat,p,elevation){const detailed=treeTemplates.has(species),modelScale=detailed?TREE_SPECIES[species].scale:3.5,cluster=new THREE.Group(),layout=treeClusterLayout(habitat,seed,offset=>habitatAt({x:p.x+offset.x,z:p.z+offset.z})===habitat);for(const [index,item] of layout.entries()){const tree=selectedTree(seed+index*19,species),surface=world.placementAt(p.x+item.x,p.z+item.z);tree.position.set(item.x/modelScale,terrainLocalY(surface,elevation,modelScale),item.z/modelScale);tree.rotation.y=item.rotation;tree.scale.setScalar(item.scale);tree.userData.clusterOffset={x:item.x,z:item.z};tree.userData.clusterScale=item.scale;cluster.add(tree)}cluster.userData.detailedTree=detailed;cluster.userData.treeCluster=true;cluster.userData.species=species;cluster.userData.treeCount=layout.length;cluster.userData.modelScale=modelScale;return cluster}
+function createTreeCluster(seed,species,habitat,p,elevation,coDraw=false){const detailed=treeTemplates.has(species),modelScale=detailed?TREE_SPECIES[species].scale:3.5,cluster=new THREE.Group(),layout=treeClusterLayout(habitat,seed,offset=>habitatAt({x:p.x+offset.x,z:p.z+offset.z})===habitat,coDraw?3:1);for(const [index,item] of layout.entries()){const tree=selectedTree(seed+index*19,species),surface=world.placementAt(p.x+item.x,p.z+item.z);tree.position.set(item.x/modelScale,terrainLocalY(surface,elevation,modelScale),item.z/modelScale);tree.rotation.y=item.rotation;const scale=item.scale*(coDraw?1.22:1);tree.scale.setScalar(scale);tree.userData.clusterOffset={x:item.x,z:item.z};tree.userData.clusterScale=scale;cluster.add(tree)}cluster.userData.detailedTree=detailed;cluster.userData.treeCluster=true;cluster.userData.species=species;cluster.userData.treeCount=layout.length;cluster.userData.modelScale=modelScale;return cluster}
 function fitTreeCluster(entry,grow=1){const group=entry.group,base=Math.max(.08,world.placementAt(entry.x,entry.z));group.position.y=base;group.scale.setScalar(entry.size);for(const tree of group.children){const offset=tree.userData.clusterOffset;if(!offset)continue;tree.position.y=terrainLocalY(world.placementAt(entry.x+offset.x,entry.z+offset.z),base,entry.size);tree.scale.setScalar(Math.max(.001,tree.userData.clusterScale*grow))}}
 
 const vaseScene=new THREE.Scene(),vaseCamera=new THREE.PerspectiveCamera(32,1,.1,40);vaseCamera.position.set(0,2.8,7.3);vaseCamera.lookAt(0,1.9,0);vaseScene.add(new THREE.HemisphereLight('#fffdf0','#8e9b80',3));const vaseLight=new THREE.DirectionalLight('#fff8eb',4);vaseLight.position.set(-4,5,4);vaseScene.add(vaseLight);const vaseRoot=new THREE.Group();vaseScene.add(vaseRoot);const outline=vaseProfile().map(([r,y])=>new THREE.Vector2(r,y));const vaseMesh=new THREE.Mesh(new THREE.LatheGeometry(outline,64),new THREE.MeshPhysicalMaterial({color:'#e4ecdf',roughness:.2,metalness:0,clearcoat:.85,clearcoatRoughness:.15,side:THREE.DoubleSide}));vaseRoot.add(vaseMesh);const rim=new THREE.Mesh(new THREE.TorusGeometry(.233,.012,8,64),new THREE.MeshStandardMaterial({color:'#b5c5b2',roughness:.3}));rim.rotation.x=Math.PI/2;rim.position.y=1.603;vaseRoot.add(rim);const inside=new THREE.Mesh(new THREE.CircleGeometry(.217,32),new THREE.MeshStandardMaterial({color:'#6d8975',roughness:.7}));inside.rotation.x=-Math.PI/2;inside.position.y=1.53;vaseRoot.add(inside);const foot=new THREE.Mesh(new THREE.CylinderGeometry(.29,.30,.04,48),new THREE.MeshStandardMaterial({color:'#bac7ad'}));foot.position.y=.025;vaseRoot.add(foot);
@@ -53,21 +55,42 @@ const footprint=new THREE.Group();marker.add(footprint);footprint.visible=false;
 const footprintMat=new THREE.LineBasicMaterial({color:'#4e7560',depthTest:false,transparent:true,opacity:.8});
 footprint.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-.5,0,-.5],[.5,0,-.5],[.5,0,.5],[-.5,0,.5]].map(p=>new THREE.Vector3(...p))),footprintMat));
 footprint.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[0,0,0],[0,0,.7],[0,0,.7],[-.1,0,.57],[0,0,.7],[.1,0,.57]].map(p=>new THREE.Vector3(...p))),footprintMat));
+world.markGuide(marker);
 let selected=null,lastPreview=null,entries=[],counts={branch:0,leaf:0,flower:0},mode='draw',pendingEndpoint=null,activeBranch=null,nextBranchId=1;
+const sceneryGrowthDuration = 1.6;
+connectSouvenirPhoto(world, () => entries, capture => {
+  const time = world.time();
+  try {
+    updateScenery(time + sceneryGrowthDuration);
+    return capture();
+  } finally {
+    updateScenery(time);
+  }
+});
+const coDrawEndpoint = new THREE.Vector3(.42, 2.44, 0);
+const coDraw = connectCoDraw({
+  world,
+  getEntries: () => entries,
+  setNeutralMode: () => modeSet('draw'),
+  pavilionAt: (point, ignored) => resolveSite(world.placementAt, point, stemLength(coDrawEndpoint),
+    entries.filter(entry => entry !== ignored), {cameraPosition:world.camera.position,focus:world.controls.target,scale:2.3,pavilionScale:.9}),
+  addEntry: ({point, kind, species}) => place(point, coDrawEndpoint, {kind, plan:kind === 'branch' ? point : null, species}),
+  removeEntry
+});
 tray.visible=false;vaseCamera.position.set(0,2.6,6.8);vaseCamera.lookAt(0,1.65,0);vaseCamera.zoom=1.1;vaseCamera.updateProjectionMatrix();
 function resizeVase(){const r=$('#vaseView').getBoundingClientRect();if(!r.width||!r.height)return;vaseRenderer.setSize(r.width,r.height,false);vaseCamera.aspect=r.width/r.height;if(document.body.dataset.vaseStage!=='creating')vaseCamera.zoom=Math.min(1,vaseCamera.aspect/.78);vaseCamera.updateProjectionMatrix()}new ResizeObserver(resizeVase).observe($('#vaseView'));resizeVase();
 // Follow the existing opening/creation stage, including demo entry and clear/reset.
 function syncCreationStage(){
  const creating=document.body.dataset.vaseStage==='creating',dock=$('#vaseDock');
- dock.hidden=!creating;dock.inert=!creating;$('#connection').hidden=!creating;
+ dock.hidden=!creating;dock.inert=!creating;$('#connection').hidden=!creating;$('#coDraw').hidden=!creating;$('#takePhoto').hidden=!creating;
  if(creating)resizeVase();
 }
 new MutationObserver(syncCreationStage).observe($('#lead'),{attributes:true,attributeFilter:['class']});
 syncCreationStage();
 
 
-function modeSet(next){mode=next;selected=null;updateBranchControls();marker.visible=false;$('#padPoint').hidden=true;$('#cancel').hidden=true;document.body.classList.remove('placing');document.querySelectorAll('.material,[data-species]').forEach(b=>{b.classList.remove('selected');b.setAttribute('aria-pressed','false')});$('#connectionPath').setAttribute('d','');world.setMode(next);$('#drawMode').classList.toggle('active',next==='draw');$('#viewMode').classList.toggle('active',next==='view');$('#drawMode').setAttribute('aria-pressed',String(next==='draw'));$('#viewMode').setAttribute('aria-pressed',String(next==='view'));$('#selection').textContent='选梅枝 → 在水雾平面点击 → 安放房屋';$('#placementHint').textContent='水雾平面就是地面，可以直接安屋。';$('#tips').textContent=next==='draw'?'左键画山 · 右键旋转 · 滚轮缩放':'左键或右键旋转 · 滚轮缩放';}
-function select(kind){if(document.body.dataset.vaseStage!=='creating')return;selected=kind;updateBranchControls();world.setMode('place');document.body.classList.add('placing');document.querySelectorAll('.material').forEach(b=>{b.classList.toggle('selected',b.dataset.kind===kind);b.setAttribute('aria-pressed',String(b.dataset.kind===kind))});$('#cancel').hidden=false;$('#selection').textContent='移动到瓶边看落点，也可直接点击画中平面。';$('#placementHint').textContent=kind==='branch'?'水雾平面可建房 · 绿色圆圈表示可放置':`${kind==='flower'?'春花':'青叶'}将自动搭配并同时出现在瓶中与画中`;$('#status').textContent=`已拾${kind==='flower'?'春花：按地形自动搭配，近处成簇生长':{branch:'梅枝：高处生亭，低处生屋；枝长决定尺寸',leaf:'青叶：落点生林木'}[kind]}`;$('#drawMode').classList.remove('active');$('#viewMode').classList.remove('active');}
+function modeSet(next){coDraw.finishInteraction();mode=next;selected=null;updateBranchControls();marker.visible=false;$('#padPoint').hidden=true;$('#cancel').hidden=true;document.body.classList.remove('placing');document.querySelectorAll('.material,[data-species]').forEach(b=>{b.classList.remove('selected');b.setAttribute('aria-pressed','false')});$('#connectionPath').setAttribute('d','');world.setMode(next);$('#drawMode').classList.toggle('active',next==='draw');$('#viewMode').classList.toggle('active',next==='view');$('#drawMode').setAttribute('aria-pressed',String(next==='draw'));$('#viewMode').setAttribute('aria-pressed',String(next==='view'));$('#selection').textContent='选梅枝 → 在水雾平面点击 → 安放房屋';$('#placementHint').textContent='水雾平面就是地面，可以直接安屋。';$('#tips').textContent=next==='draw'?'左键画山 · 右键旋转 · 滚轮缩放':'左键或右键旋转 · 滚轮缩放';}
+function select(kind){if(document.body.dataset.vaseStage!=='creating')return;coDraw.finishInteraction();selected=kind;updateBranchControls();world.setMode('place');document.body.classList.add('placing');document.querySelectorAll('.material').forEach(b=>{b.classList.toggle('selected',b.dataset.kind===kind);b.setAttribute('aria-pressed',String(b.dataset.kind===kind))});$('#cancel').hidden=false;$('#selection').textContent='移动到瓶边看落点，也可直接点击画中平面。';$('#placementHint').textContent=kind==='branch'?'水雾平面可建房 · 绿色圆圈表示可放置':`${kind==='flower'?'春花':'青叶'}将自动搭配并同时出现在瓶中与画中`;$('#status').textContent=`已拾${kind==='flower'?'春花：按地形自动搭配，近处成簇生长':{branch:'梅枝：高处生亭，低处生屋；枝长决定尺寸',leaf:'青叶：落点生林木'}[kind]}`;$('#drawMode').classList.remove('active');$('#viewMode').classList.remove('active');}
 function pointFromPad(e){const r=$('#placementPad').getBoundingClientRect(),nx=clamp((e.clientX-r.left)/r.width*2-1,-1,1),ny=clamp((e.clientY-r.top)/r.height*2-1,-1,1);const p=world.pickSurface(innerWidth*(.43+nx*.30),innerHeight*(.55+ny*.27));return p}
 function stemLength(endpoint){return endpoint.distanceTo(new THREE.Vector3(0,1.54,0));}
 function previewPlan(p,endpoint){if(stemLength(endpoint)<.3)return {valid:false,reason:'请点瓶口外侧，让枝条有足够长度。'};return resolveSite(world.placementAt,p,stemLength(endpoint),entries,{cameraPosition:world.camera.position,focus:world.controls.target,scale:2.3,pavilionScale:.9});}
@@ -77,19 +100,25 @@ function showPreview(p){if(!p){marker.visible=false;footprint.visible=false;last
 function updateConnector(){if(!selected||!lastPreview){$('#connectionPath').setAttribute('d','');return}const q=marker.position.clone().project(world.camera),x=(q.x*.5+.5)*innerWidth,y=(-q.y*.5+.5)*innerHeight;const r=$('#placementPad').getBoundingClientRect();const sx=r.left+r.width*.5,sy=r.top+r.height*.64;$('#connectionPath').setAttribute('d',`M${sx},${sy} Q${sx-65},${sy+45} ${x},${y}`)}
 $('#placementPad').addEventListener('pointermove',e=>{if(!selected)return;const r=e.currentTarget.getBoundingClientRect();$('#padPoint').hidden=false;$('#padPoint').style.left=(e.clientX-r.left)+'px';$('#padPoint').style.top=(e.clientY-r.top)+'px';pendingEndpoint=endpointAt(e.clientX,e.clientY);showPreview(pointFromPad(e))});$('#placementPad').addEventListener('click',e=>{if(!selected){$('#status').textContent='先选择梅枝、青叶或春花，再在瓶边定落点。';return}const r=e.currentTarget.getBoundingClientRect();const x=e.detail===0?r.left+r.width*.25:e.clientX,y=e.detail===0?r.top+r.height*.30:e.clientY;const p=pointFromPad({clientX:x,clientY:y});place(p,endpointAt(x,y));});
 world.canvas.addEventListener('pointermove',e=>{if(selected){const r=$('#placementPad').getBoundingClientRect();pendingEndpoint=endpointAt(r.left+r.width*(.25+(e.clientX/innerWidth)*.5),r.top+r.height*(.18+(e.clientY/innerHeight)*.4));showPreview(world.pickSurface(e.clientX,e.clientY))}});world.canvas.addEventListener('pointerdown',e=>{if(selected&&e.button===0){const p=world.pickSurface(e.clientX,e.clientY),r=$('#placementPad').getBoundingClientRect();place(p,endpointAt(r.left+r.width*(.25+(e.clientX/innerWidth)*.5),r.top+r.height*(.18+(e.clientY/innerHeight)*.4)));e.preventDefault()}},{capture:true});
-function place(p,endpoint){
+function place(p,endpoint,coDrawOptions){
  if(document.body.dataset.vaseStage!=='creating')return;
- if(!p||!selected){$('#status').textContent='这里没有可用落点，请移动到画面内。';return;}
- const kind=selected;let plan=null;
- if(kind==='branch'){plan=previewPlan(p,endpoint);if(!plan.valid){$('#status').textContent=plan.reason;return;}p={x:plan.x,z:plan.z};if(stemLength(endpoint)<.3){$('#status').textContent='枝条太短，请在离瓶口稍远的位置点击。';return;}}
+ const kind=coDrawOptions?.kind ?? selected;
+ if(!p||!kind){$('#status').textContent='这里没有可用落点，请移动到画面内。';return;}
+ let plan=null;
+ if(kind==='branch'){plan=coDrawOptions?.plan ?? previewPlan(p,endpoint);if(!plan.valid){$('#status').textContent=plan.reason;return;}p={x:plan.x,z:plan.z};if(stemLength(endpoint)<.3){$('#status').textContent='枝条太短，请在离瓶口稍远的位置点击。';return;}}
 
- const seed=12+entries.length*17,flowerPlan=kind==='flower'?flowerPlanAt(p):null,species=flowerPlan?.species||null,elevation=world.placementAt(p.x,p.z),habitat=flowerPlan?.habitat||null,treeSpecies=kind==='leaf'?treeSpeciesFor(habitatAt(p),seed):null;
- const group=kind==='branch'?createBuilding(plan):kind==='flower'?createSceneFlowerCluster(flowerPlan,elevation):createTreeCluster(seed,treeSpecies,habitatAt(p),p,elevation),size=kind==='branch'?1:kind==='leaf'?(group.userData.detailedTree?group.userData.modelScale:3.5):group.userData.recommendedScale;
- group.position.set(p.x,Math.max(.12,elevation),p.z);if(kind==='leaf')group.rotation.y=rng(entries.length+47)*Math.PI*2;group.scale.setScalar(.001);world.scene.add(group);
+ const seed=12+entries.length*17,flowerPlan=kind==='flower'?flowerPlanAt(p):null,species=flowerPlan?.species||null,elevation=world.placementAt(p.x,p.z),habitat=flowerPlan?.habitat||null,treeSpecies=kind==='leaf'?(coDrawOptions?.species ?? treeSpeciesFor(habitatAt(p),seed)):null;
+ const group=kind==='branch'?createBuilding(plan):kind==='flower'?createSceneFlowerCluster(flowerPlan,elevation):createTreeCluster(seed,treeSpecies,habitatAt(p),p,elevation,Boolean(coDrawOptions)),size=kind==='branch'?1:kind==='leaf'?(group.userData.detailedTree?group.userData.modelScale:3.5):group.userData.recommendedScale;
+ group.position.set(p.x,Math.max(.12,elevation),p.z);if(kind==='leaf'&&!coDrawOptions)group.rotation.y=rng(entries.length+47)*Math.PI*2;group.scale.setScalar(.001);world.scene.add(group);
  const amount=kind==='flower'?flowerPlan.count:1,entry={kind,species:kind==='leaf'?group.userData.species||treeSpecies:species,habitat,x:p.x,z:p.z,group,size,plan,style:plan?.defaultStyle,amount,branchId:kind==='branch'?nextBranchId++:null,plant:makeDirectedPlant(kind,endpoint,treeSpecies||species,counts[kind],amount),start:world.time()};
  entries.push(entry);if(kind==='branch')activeBranch=entry;counts[kind]+=amount;$('#lead').classList.add('fade-out');updateCounts();
  $('#status').textContent=`${kind==='branch'?group.name:kind==='leaf'?`${habitatAt(p)==='mountain'?'山地':'平地'}${TREE_SPECIES[treeSpecies].label}`:`${group.userData.habitatLabel}${flowerSpecies[species].sceneLabel} ${amount}朵`}正在你指定的位置生长 · 共 ${entries.length} 枝`;
- marker.visible=false;lastPreview=null;$('#connectionPath').setAttribute('d','');$('#padPoint').hidden=true;$('#selection').textContent='已落定。继续点击，可再插一枝。';$('#placementHint').textContent='当前花材仍选中 · 点击另一个位置继续';
+ marker.visible=false;lastPreview=null;$('#connectionPath').setAttribute('d','');$('#padPoint').hidden=true;
+ if(!coDrawOptions){
+  $('#selection').textContent='已落定。继续点击，可再插一枝。';
+  $('#placementHint').textContent='当前花材仍选中 · 点击另一个位置继续';
+ }
+ return entry;
 }
 function updateBranchControls(){const branches=entries.filter(e=>e.kind==='branch');$('#branchTools').hidden=selected!=='branch'||!branches.length;if(!branches.includes(activeBranch))activeBranch=branches.at(-1)||null;$('#branchSelect').innerHTML=branches.map(e=>`<option value="${e.branchId}">第 ${e.branchId} 枝 · ${e.group.name} · ${['小','中','大'][e.plan.tier]}</option>`).join('');if(activeBranch){$('#branchSelect').value=activeBranch.branchId;$('#branchInfo').textContent=`${activeBranch.plan.type==='pavilion'?'山上平台':'地面'} · ${styles[activeBranch.plan.type].length} 款可切换`;}}
 function removeEntry(e){if(!e)return;entries.splice(entries.indexOf(e),1);dispose(e.group);dispose(e.plant);counts[e.kind]-=e.amount||1;updateCounts();$('#status').textContent='已撤去枝条及其对应建筑或花木。';}
@@ -105,11 +134,24 @@ addEventListener('model-theme-change',event=>{
   applyFlowerTheme(entry.plant,themeId);
  }
 });
-function updateCounts(){for(const k of Object.keys(counts))$(`#count-${k}`).textContent=String(counts[k]).padStart(2,'0');$('#total').textContent=entries.length?`${entries.length} 枝 · 成境`:'零枝 · 待春';$('#undo').disabled=!entries.length;updateBranchControls()}
+function updateCounts(){for(const k of Object.keys(counts))$(`#count-${k}`).textContent=String(counts[k]).padStart(2,'0');$('#total').textContent=entries.length?`${entries.length} 枝 · 成境`:'零枝 · 待春';$('#undo').disabled=!entries.length;updateBranchControls();coDraw.sync()}
 function dispose(g){disposeBuildingMaterials(g);g.removeFromParent();const geometries=new Set(),materials=new Set();g.traverse(o=>{if(o.geometry&&!g.userData.detailedTree&&![leafGeo,petalGeo,budGeo].includes(o.geometry)&&!isSharedFlowerGeometry(o.geometry))geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&(m.userData.botanicalMaterial||m.userData.flowerPaletteMaterial||(g.userData.flowerContext==='vase'&&m.userData.flowerColorRole)))materials.add(m)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())}
 $('#undo').addEventListener('click',()=>removeEntry(entries.at(-1)));
-function clearPlanting(){for(const e of entries){dispose(e.group);dispose(e.plant)}entries=[];activeBranch=null;nextBranchId=1;counts={branch:0,leaf:0,flower:0};updateCounts();modeSet('draw');$('#status').textContent='按住鼠标在画中落笔，开始造境。'}$('#clearBtn').addEventListener('click',clearPlanting);$('#demoBtn').addEventListener('click',()=>{clearPlanting();world.demo();$('#status').textContent='这是一幅示例山水，可以继续画山或在瓶边指定屋舍、林木的位置。'});$('#drawMode').addEventListener('click',()=>modeSet('draw'));$('#viewMode').addEventListener('click',()=>modeSet('view'));$('#cancel').addEventListener('click',()=>modeSet(mode));document.querySelectorAll('.material').forEach(b=>b.addEventListener('click',()=>select(b.dataset.kind)));document.querySelectorAll('[data-species]').forEach(b=>b.addEventListener('click',()=>select('flower',b.dataset.species)));addEventListener('keydown',e=>{if(e.key==='Escape'&&selected)modeSet(mode)});addEventListener('landscape-stroke',()=>{$('#status').textContent='山势随笔而起。可再描一笔加高，或拾花定落点。'});
-function animate(){requestAnimationFrame(animate);const t=world.time();for(const e of entries){const grow=ease((t-e.start)/1.6);if(e.kind==='leaf'&&e.group.userData.treeCluster)fitTreeCluster(e,grow);else{e.group.scale.setScalar(Math.max(.001,e.size*grow));e.group.position.y=Math.max(.08,world.placementAt(e.x,e.z));}if(e.kind==='branch')fitFoundation(e.group,e.plan,e.x,e.z,world.placementAt);e.plant.scale.y=Math.max(.001,ease((t-e.start)/.7));}if(selected&&lastPreview){marker.position.y=Math.max(.12,(lastPreview.base??world.placementAt(lastPreview.x,lastPreview.z))+.1);ring.scale.setScalar(1+Math.sin(t*3)*.05);updateConnector()}vaseRenderer.render(vaseScene,vaseCamera)}modeSet('draw');
+function clearPlanting(){for(const e of entries){dispose(e.group);dispose(e.plant)}entries=[];coDraw.reset();activeBranch=null;nextBranchId=1;counts={branch:0,leaf:0,flower:0};updateCounts();modeSet('draw');$('#status').textContent='按住鼠标在画中落笔，开始造境。'}$('#clearBtn').addEventListener('click',clearPlanting);$('#demoBtn').addEventListener('click',()=>{clearPlanting();world.demo();$('#status').textContent='这是一幅示例山水，可以继续画山或在瓶边指定屋舍、林木的位置。'});$('#drawMode').addEventListener('click',()=>modeSet('draw'));$('#viewMode').addEventListener('click',()=>modeSet('view'));$('#cancel').addEventListener('click',()=>modeSet(mode));document.querySelectorAll('.material').forEach(b=>b.addEventListener('click',()=>select(b.dataset.kind)));document.querySelectorAll('[data-species]').forEach(b=>b.addEventListener('click',()=>select('flower',b.dataset.species)));addEventListener('keydown',e=>{if(e.key==='Escape'&&selected)modeSet(mode)});addEventListener('landscape-stroke',()=>{$('#status').textContent='山势随笔而起。可再描一笔加高，或拾花定落点。'});
+function updateScenery(time) {
+  for (const e of entries) {
+    const grow = ease((time - e.start) / sceneryGrowthDuration);
+    if (e.kind === 'leaf' && e.group.userData.treeCluster) {
+      fitTreeCluster(e, grow);
+    } else {
+      e.group.scale.setScalar(Math.max(.001, e.size * grow));
+      e.group.position.y = Math.max(.08, world.placementAt(e.x, e.z));
+    }
+    if (e.kind === 'branch') fitFoundation(e.group, e.plan, e.x, e.z, world.placementAt);
+    e.plant.scale.y = Math.max(.001, ease((time - e.start) / .7));
+  }
+}
+function animate(){requestAnimationFrame(animate);const t=world.time();updateScenery(t);if(selected&&lastPreview){marker.position.y=Math.max(.12,(lastPreview.base??world.placementAt(lastPreview.x,lastPreview.z))+.1);ring.scale.setScalar(1+Math.sin(t*3)*.05);updateConnector()}vaseRenderer.render(vaseScene,vaseCamera)}modeSet('draw');
 initVaseIntro({
  onShape:updateVaseShape,
  onFocus(height,active){sculptHeight=height;sculpting=active;updateSculptRing();},

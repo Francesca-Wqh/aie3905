@@ -5,3 +5,17 @@
 
 .dock-instruction { margin: 9px 0; }
 #flowerSpecies { display: none !important; }
+
+#coDraw{position:fixed;left:3.5%;bottom:142px;z-index:4;width:min(290px,90vw);padding:12px 14px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px)}
+#coDraw h2{margin:0;font-size:14px;font-weight:400;letter-spacing:2px}
+#coDrawStatus{margin:7px 0 10px;font-size:11px;line-height:1.5;color:var(--muted)}
+.co-draw-actions{display:flex;flex-wrap:wrap;gap:6px}
+.co-draw-actions + .co-draw-actions{margin-top:7px}
+#coDrawForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;margin-bottom:8px}
+#coDrawForm label{grid-column:1/-1;font-size:11px}
+#coDrawRequestHelp,#coDrawSource{grid-column:1/-1;color:var(--muted);font-size:10px}
+#coDrawRequest{min-width:0;width:100%;border:1px solid var(--line);padding:6px;background:var(--soft);color:var(--fg);font:inherit;font-size:11px}
+#coDrawRequest::placeholder{color:var(--muted)}
+#coDrawForm button,.co-draw-actions button{padding:5px 8px;background:var(--soft);border:1px solid var(--line);font-size:11px}
+#coDrawForm #coDrawNext,.co-draw-actions button[aria-pressed="true"]{background:var(--active);color:white}
+@media(max-width:600px){#coDraw{bottom:128px;left:5%;width:auto;max-width:90vw;padding:8px 10px}}

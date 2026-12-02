@@ -16,8 +16,8 @@ export function terrainLocalY(surfaceHeight,clusterBase,clusterScale){
  return (surfaceHeight-clusterBase)/clusterScale;
 }
 
-export function treeClusterLayout(habitat,seed,acceptOffset=()=>true){
- const target=treeClusterCount(habitat,seed),maxRadius=habitat==='mountain'?1.15:.72;
+export function treeClusterLayout(habitat,seed,acceptOffset=()=>true,minimumCount=1){
+ const target=Math.max(minimumCount,treeClusterCount(habitat,seed)),maxRadius=habitat==='mountain'?1.15:.72;
  const layout=[{x:0,z:0,scale:.92+seeded(seed+211)*.14,rotation:seeded(seed+313)*Math.PI*2}];
  for(let i=1;i<target;i++){
   let chosen=null;

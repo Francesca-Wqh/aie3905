@@ -1,0 +1,60 @@
+.photo-trigger {
+  position: fixed;
+  z-index: 7;
+  top: 31px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.photo-dialog {
+  width: min(800px, calc(100% - 30px));
+  max-height: calc(100dvh - 30px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #d8d6c7;
+  border-radius: 5px;
+  background: #f8f7ef;
+  color: #304e55;
+}
+
+.photo-dialog::backdrop { background: #1d3039aa; }
+.photo-heading, .photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.photo-heading { justify-content: space-between; margin-bottom: 12px; }
+.photo-heading h2 { margin: 0; font-size: 18px; font-weight: 400; letter-spacing: 2px; }
+.photo-dialog button, .photo-actions a {
+  border: 1px solid #c6ccc1;
+  border-radius: 3px;
+  padding: 8px 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+.photo-frame { display: grid; place-items: center; min-height: 180px; background: #e6ebe3; }
+.photo-frame img { display: block; max-width: 100%; max-height: 67dvh; }
+#photoStatus { margin: 16px; font-size: 13px; }
+.photo-actions { margin-top: 12px; justify-content: flex-end; }
+#printPhoto { background: #375e60; color: white; border-color: #375e60; }
+
+@media (max-width: 600px) {
+  .photo-trigger { top: 27px; left: auto; right: 4%; transform: none; }
+  .photo-dialog { padding: 12px; }
+}
+
+@page spring-photo { size: 6in 4in; margin: 0; }
+@media print {
+  body:has(#photoDialog[open]) { margin: 0; overflow: visible; background: white; }
+  body:has(#photoDialog[open]) > :not(#photoPrint) { display: none !important; }
+  body:has(#photoDialog[open]) #photoPrint[src] {
+    display: block !important;
+    width: 6in;
+    height: 4in;
+    page: spring-photo;
+  }
+}

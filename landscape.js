@@ -107,6 +107,12 @@ scene.background = makeSky([
 scene.fog = new THREE.Fog(SKY_COLOR, 36, 138);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 900);
+// Editing guides are visible to the interactive camera only.
+const guideLayer = 1;
+camera.layers.enable(guideLayer);
+function markGuide(object) {
+  object.traverse(part => part.layers.set(guideLayer));
+}
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.6, 0);
@@ -623,6 +629,8 @@ const trailDots = new THREE.Points(trailGeo, new THREE.PointsMaterial({
 }));
 trailLine.renderOrder = 20; trailDots.renderOrder = 21;
 trailLine.frustumCulled = false; trailDots.frustumCulled = false;
+markGuide(trailLine);
+markGuide(trailDots);
 scene.add(trailLine, trailDots);
 
 const TRAIL_Y = 0.55;
@@ -1226,6 +1234,15 @@ applyTheme('classic');
 window.__booted = true;
 
 export const landscape={scene,camera,controls,renderer,canvas,surfaceAt,placementAt:(x,z)=>placementHeight(surfaceAt(x,z)),slopeAt,screenToWorld,makePavilion,
+ terrainSize:CFG.WORLD,markGuide,
+ renderPhoto(photoCamera){
+  const time = terrainMat.userData.shader?.uniforms.uTime;
+  const previous = time?.value;
+  if (time) time.value = growStart.reduce((ready, start) =>
+    start < 1e8 ? Math.max(ready, start + CFG.GROW_DURATION) : ready, nowT);
+  try { renderer.render(scene, photoCamera); }
+  finally { if (time) time.value = previous; }
+ },
  time:()=>nowT,
  pickSurface(sx,sy){_ndc.set(sx/innerWidth*2-1,-sy/innerHeight*2+1);camera.updateMatrixWorld();_ray.setFromCamera(_ndc,camera);const hits=_ray.intersectObject(terrain,false);if(hits.length&&hits[0].point.y>0)return{x:hits[0].point.x,y:hits[0].point.y,z:hits[0].point.z};const p=screenToWorld(sx,sy);return p?{...p,y:surfaceAt(p.x,p.z)}:null;},
  setMode(mode){inputMode=mode;autoRotatePref=mode==='view';controls.autoRotate=autoRotatePref;if(mode==='view')startCamAnim();else camAnim=null;syncPanelState();controls.mouseButtons.LEFT=mode==='view'?THREE.MOUSE.ROTATE:null;controls.touches.ONE=mode==='view'?THREE.TOUCH.ROTATE:null;canvas.style.cursor=mode==='draw'?'crosshair':'grab';},
